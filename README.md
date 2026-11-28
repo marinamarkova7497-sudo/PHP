@@ -1,44 +1,89 @@
-<?php
-// login.php
-require_once 'config.php';
+/* --- НОВЫЕ СТИЛИ ДЛЯ МАКЕТА --- */
+        .top-bar {
+            background-color: #2c2c2c; /* Темная полоса */
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 5%;
+            font-size: 14px;
+        }
+        .top-bar a { color: white; text-decoration: none; margin-left: 15px; }
+        .top-bar a:hover { color: #ffd1e0; }
 
-$message = "";
+        .main-layout {
+            display: flex;
+            gap: 30px;
+            margin-top: 20px;
+        }
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $database = new Database();
-    $db = $database->getConnection();
+        .sidebar {
+            width: 250px;
+            flex-shrink: 0;
+        }
 
-    $email = trim($_POST['email']);
-    $password = $_POST['password'];
+        .content-area {
+            flex-grow: 1;
+        }
 
-    // Упрощенный запрос без проверки хеша для теста
-    $query = "SELECT * FROM users WHERE email = :email AND password = :password";
-    $stmt = $db->prepare($query);
-    $stmt->execute([':email' => $email, ':password' => $password]);
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        /* Стили для баннера акций */
+        .promo-banner {
+            background-color: #f2f8fc;
+            border: 2px dashed #b0d4f1;
+            color: #7a9ebf;
+            text-align: center;
+            padding: 60px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
 
-    if ($user) {
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['user_name'] = $user['name'];
-        
-        header("Location: index.php");
-        exit;
-    } else {
-        $message = "Неверный email или пароль.";
-    }
-}
+        /* Стили для левого меню категорий */
+        .category-menu { background: white; border-radius: 10px; padding: 15px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .category-menu h3 { margin-top: 0; color: #7a9ebf; font-size: 16px; text-align: center; }
+        .category-btn {
+            display: block;
+            background-color: #5b9bd5;
+            color: white;
+            text-align: center;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .category-btn:hover { background-color: #4a82b8; }
 
-include 'header.php';
-?>
-
-<h2>Вход</h2>
-<?php if($message) echo "<p style='color:red;'>$message</p>"; ?>
-
-<form method="POST" action="login.php" style="background: white; padding: 20px; border-radius: 8px; max-width: 400px;">
-    <p>Email:<br><input type="email" name="email" required style="width: 100%;"></p>
-    <p>Пароль:<br><input type="password" name="password" required style="width: 100%;"></p>
-    <button type="submit" class="btn">Войти</button>
-</form>
-<p>Нет аккаунта? <a href="register.php">Зарегистрируйтесь</a></p>
-
-<?php include 'footer.php'; ?>
+        /* Блок подписки */
+        .subscribe-box {
+            background: #f4f9fc;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .subscribe-box input { width: 90%; padding: 8px; margin: 10px 0; border: 1px solid #ccc; border-radius: 5px; }
+        
+        /* Сетка товаров */
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        .product-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            margin: 0; /* Убираем старые отступы */
+        }
+        .product-image-placeholder {
+            background: #f4f9fc;
+            height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #aaa;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
