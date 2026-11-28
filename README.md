@@ -1,28 +1,36 @@
-<div class="products-grid">
-            <?php
-            $query = "SELECT * FROM products LIMIT 8";
-            $stmt = $db->prepare($query);
-            $stmt->execute();
-            $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-            if ($products) {
-                foreach ($products as $row) {
-                    echo '<div class="product-card">';
-                    
-                    // Картинка (проверяем, есть ли она, иначе заглушка)
-                    if (!empty($row['image'])) {
-                        echo '<img src="' . htmlspecialchars($row['image']) . '" alt="..." style="width: 100%; height: 180px; object-fit: contain; margin-bottom: 15px;">';
-                    } else {
-                        echo '<div class="product-image-placeholder">Фото товара</div>';
-                    }
-                    
-                    echo '<h3 style="font-size: 16px; margin: 10px 0;">' . htmlspecialchars($row['name']) . '</h3>';
-                    echo '<div class="price" style="color: #2c3e50; font-weight: bold; margin-bottom: 15px;">' . htmlspecialchars($row['price']) . ' руб.</div>';
-                    echo '<a href="product.php?id=' . $row['id'] . '" class="btn" style="width: 100%; box-sizing: border-box;">В корзину / Подробнее</a>';
-                    echo '</div>';
-                }
-            } else {
-                echo "<p>Товаров пока нет.</p>";
-            }
-            ?>
+<body>
+    <!-- ВЕРХНЯЯ ТЕМНАЯ ПАНЕЛЬ (как на макете) -->
+    <div class="top-bar">
+        <div>
+            <strong>Интернет-магазин VISAGE</strong>
         </div>
+        <div>
+            <a href="catalog.php">Товары</a>
+            <a href="delivery.php">Доставка</a>
+            <a href="cart.php">Корзина 🛒</a>
+            <a href="about.php">О сервисе</a>
+        </div>
+        <div>
+            <?php if(isset($_SESSION['user_id'])): ?>
+                <a href="profile.php">Профиль (<?= htmlspecialchars($_SESSION['user_name']) ?>)</a>
+                <a href="logout.php">Выход</a>
+            <?php else: ?>
+                <a href="login.php">Войти</a> / <a href="register.php">Регистрация</a>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <!-- НИЖНЯЯ БЕЛАЯ ПАНЕЛЬ С ЛОГОТИПОМ -->
+    <header class="menu" style="justify-content: space-between; padding: 15px 5%;">
+        <div>
+            <a href="index.php" class="logo" style="font-size: 28px;">VISAGE</a>
+        </div>
+        <div class="menu-links">
+            <a href="index.php">Главная</a>
+            <a href="catalog.php">Каталог</a>
+            <a href="sales.php">Акции</a>
+            <a href="contacts.php">Контакты</a>
+        </div>
+    </header>
+
+    <main class="container">
