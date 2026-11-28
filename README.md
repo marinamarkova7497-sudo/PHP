@@ -1,49 +1,45 @@
 <?php
-// get_products.php
+// login.php
 require_once 'config.php';
+// 1. СНАЧАЛА идет вся логика PHP
+$message = "";
 
-$database = new Database();
-$db = $database->getConnection();
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $database = new Database();
+    $db = $database->getConnection();
 
-$category_id = isset($_GET['category_id']) ? intval($_GET['category_id']) : 0;
+    $email = trim($_POST['email']);
+    $password = $_POST['password'];
 
-if ($category_id > 0) {
-    // Ищем по категории
-    $query = "SELECT * FROM products WHERE category_id = :cat_id";
+    $query = "SELECT * FROM users WHERE email = :email";
     $stmt = $db->prepare($query);
-    $stmt->bindParam(':cat_id', $category_id);
-} else {
-    // Выводим все товары
-    $query = "SELECT * FROM products";
-    $stmt = $db->prepare($query);
-}
+    $stmt->execute([':email' => $email]);
+    $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-$stmt->execute();
-$products = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-if ($products) {
-    foreach ($products as $row) {
-        
-        // --- ВРЕМЕННАЯ ОТЛАДКА (покажет, что пришло из базы) ---
-        echo "<p style='color:red; font-size: 14px; margin: 5px;'>Путь из БД: [" . $row['image'] . "]</p>";
-        // --------------------------------------------------------
-
-        echo '<div class="product-card">';
-        
-        // Вывод картинки
-        if (!empty($row['image'])) {
-            echo '<img src="' . htmlspecialchars($row['image']) . '" alt="' . htmlspecialchars($row['name']) . '" style="width: 100%; height: 200px; object-fit: cover; border-radius: 10px; margin-bottom: 15px;">';
-        } else {
-            // Заглушка, если картинки нет
-            echo '<img src="https://via.placeholder.com/200x200?text=Нет+фото" alt="Нет фото" style="width: 100%; height: 200px; object-fit: cover; border-radius: 10px; margin-bottom: 15px;">';
-        }
-        
-        echo '<h3>' . htmlspecialchars($row['name']) . '</h3>';
-        echo '<div class="price">' . htmlspecialchars($row['price']) . ' руб.</div>';
-        echo '<a href="product.php?id=' . $row['id'] . '" class="btn">Подробнее</a>';
-        echo '</div>';
+    if ($user && password_verify($password, $user['password'])) {
+        $_SESSION['user_id'] = $user['id'];
+        $_SESSION['user_name'] = $user['name'];
+        
+        // Переадресация сработает, потому что HTML еще НЕ выведен
+        header("Location: index.php");
+        exit();
+    } else {
+        $message = "Неверный email или пароль.";
     }
-} else {
-    echo "<p>В этой категории товаров нет.</p>";
 }
+
+// 2. И ТОЛЬКО ТЕПЕРЬ подключаем HTML-шапку
+include 'header.php';
 ?>
+
+<h2>Вход</h2>
+<?php if($message) echo "<p style='color:red;'>$message</p>"; ?>
+
+<form method="POST" action="login.php" style="background: white; padding: 20px; border-radius: 8px; max-width: 400px;">
+    <p>Email:<br><input type="email" name="email" required style="width: 100%;"></p>
+    <p>Пароль:<br><input type="password" name="password" required style="width: 100%;"></p>
+    <button type="submit" class="btn">Войти</button>
+</form>
+<p>Нет аккаунта? <a href="register.php">Зарегистрируйтесь</a></p>
+
+<?php include 'footer.php'; ?>
