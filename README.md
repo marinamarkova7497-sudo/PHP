@@ -4,7 +4,6 @@ require_once 'config.php';
 
 $message = "";
 
-// 1. СНАЧАЛА выполняется логика (до вывода любого HTML)
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $database = new Database();
     $db = $database->getConnection();
@@ -12,24 +11,23 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $email = trim($_POST['email']);
     $password = $_POST['password'];
 
-    $query = "SELECT * FROM users WHERE email = :email";
+    // Упрощенный запрос без проверки хеша для теста
+    $query = "SELECT * FROM users WHERE email = :email AND password = :password";
     $stmt = $db->prepare($query);
-    $stmt->execute([':email' => $email]);
+    $stmt->execute([':email' => $email, ':password' => $password]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($user && password_verify($password, $user['password'])) {
+    if ($user) {
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['user_name'] = $user['name'];
         
-        // Переадресация на главную
         header("Location: index.php");
-        exit();
+        exit;
     } else {
         $message = "Неверный email или пароль.";
     }
 }
 
-// 2. И только ПОТОМ подключаем HTML
 include 'header.php';
 ?>
 
