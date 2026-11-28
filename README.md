@@ -1,54 +1,4 @@
-<?php
-// index.php
-require_once 'config.php';
-include 'header.php';
-
-$database = new Database();
-$db = $database->getConnection();
-
-// Получаем категории для левого меню
-$cat_stmt = $db->prepare("SELECT * FROM categories");
-$cat_stmt->execute();
-$categories = $cat_stmt->fetchAll(PDO::FETCH_ASSOC);
-?>
-
-<div class="main-layout">
-    
-    <!-- ЛЕВАЯ КОЛОНКА (Сайдбар) -->
-    <aside class="sidebar">
-        
-        <!-- Меню категорий -->
-        <div class="category-menu">
-            <h3>Категории</h3>
-            <a href="catalog.php" class="category-btn">Все товары</a>
-            <?php foreach ($categories as $cat): ?>
-                <a href="catalog.php?category_id=<?= $cat['id'] ?>" class="category-btn">
-                    <?= htmlspecialchars($cat['name']) ?>
-                </a>
-            <?php endforeach; ?>
-        </div>
-
-        <!-- Блок подписки -->
-        <div class="subscribe-box">
-            <h4 style="margin-top:0; color:#2c3e50;">Лучшие предложения</h4>
-            <p style="font-size: 13px; color: #666;">Хотите узнавать о выгодных предложениях первыми? Подписывайтесь на уведомления!</p>
-            <input type="email" placeholder="Ваш email">
-            <button class="btn" style="width: 100%; border-radius: 5px;">Подписаться</button>
-        </div>
-
-    </aside>
-
-    <!-- ПРАВАЯ КОЛОНКА (Контент) -->
-    <div class="content-area">
-        
-        <!-- Баннер -->
-        <div class="promo-banner">
-            (Здесь будет ваша акция)
-        </div>
-
-        <h2>Популярные товары</h2>
-        
-        <div class="products-grid">
+<div class="products-grid">
             <?php
             $query = "SELECT * FROM products LIMIT 8";
             $stmt = $db->prepare($query);
@@ -76,8 +26,3 @@ $categories = $cat_stmt->fetchAll(PDO::FETCH_ASSOC);
             }
             ?>
         </div>
-    </div>
-
-</div> <!-- Конец main-layout -->
-
-<?php include 'footer.php'; ?>
