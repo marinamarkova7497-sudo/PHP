@@ -1,9 +1,10 @@
 <?php
 // login.php
 require_once 'config.php';
-// 1. СНАЧАЛА идет вся логика PHP
+
 $message = "";
 
+// 1. СНАЧАЛА выполняется логика (до вывода любого HTML)
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $database = new Database();
     $db = $database->getConnection();
@@ -20,7 +21,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['user_name'] = $user['name'];
         
-        // Переадресация сработает, потому что HTML еще НЕ выведен
+        // Переадресация на главную
         header("Location: index.php");
         exit();
     } else {
@@ -28,7 +29,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 }
 
-// 2. И ТОЛЬКО ТЕПЕРЬ подключаем HTML-шапку
+// 2. И только ПОТОМ подключаем HTML
 include 'header.php';
 ?>
 
