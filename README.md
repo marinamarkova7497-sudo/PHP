@@ -1,196 +1,294 @@
-Индекс 
 <?php
-// index.php
-require_once 'config.php';
-include 'header.php';
-
-$database = new Database();
-$db = $database->getConnection();
-
-// Получаем категории для левого меню
-$cat_stmt = $db->prepare("SELECT * FROM categories");
-$cat_stmt->execute();
-$categories = $cat_stmt->fetchAll(PDO::FETCH_ASSOC);
-?>
-
-<div class="main-layout">
-    
-    <!-- ЛЕВАЯ КОЛОНКА (Сайдбар) -->
-    <aside class="sidebar">
-        
-        <!-- Меню категорий -->
-        <div class="category-menu">
-            <h3>Категории</h3>
-            <a href="catalog.php" class="category-btn">Все товары</a>
-            <?php foreach ($categories as $cat): ?>
-                <a href="catalog.php?category_id=<?= $cat['id'] ?>" class="category-btn">
-                    <?= htmlspecialchars($cat['name']) ?>
-                </a>
-            <?php endforeach; ?>
-        </div>
-
-        <!-- Блок подписки -->
-        <div class="subscribe-box">
-            <h4 style="margin-top:0; color:#2c3e50;">Лучшие предложения</h4>
-            <p style="font-size: 13px; color: #666;">Хотите узнавать о выгодных предложениях первыми? Подписывайтесь на уведомления!</p>
-            <input type="email" placeholder="Ваш email">
-            <button class="btn" style="width: 100%; border-radius: 5px;">Подписаться</button>
-        </div>
-
-    </aside>
-
-    <!-- ПРАВАЯ КОЛОНКА (Контент) -->
-    <div class="content-area">
-        
-        <!-- Баннер -->
-        <div class="promo-banner">
-            (Здесь будет ваша акция)
-        </div>
-
-        <h2>Популярные товары</h2>
-        
-        <div class="products-grid">
-            <?php
-            $query = "SELECT * FROM products LIMIT 8";
-            $stmt = $db->prepare($query);
-            $stmt->execute();
-            $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-            if ($products) {
-                foreach ($products as $row) {
-                    echo '<div class="product-card">';
-                    
-                    // Вывод картинки
-                    if (!empty($row['image'])) {
-                        echo '<img src="' . htmlspecialchars($row['image']) . '" alt="..." style="width: 100%; height: 180px; object-fit: contain; margin-bottom: 15px;">';
-                    } else {
-                        echo '<div class="product-image-placeholder">Фото товара</div>';
-                    }
-                    
-                    echo '<h3 style="font-size: 16px; margin: 10px 0;">' . htmlspecialchars($row['name']) . '</h3>';
-                    echo '<div class="price" style="color: #2c3e50; font-weight: bold; margin-bottom: 15px;">' . htmlspecialchars($row['price']) . ' руб.</div>';
-                    echo '<a href="product.php?id=' . $row['id'] . '" class="btn" style="width: 100%; box-sizing: border-box;">В корзину / Подробнее</a>';
-                    echo '</div>';
-                }
-            } else {
-                echo "<p>Товаров пока нет.</p>";
-            }
-            ?>
-        </div>
-    </div>
-
-</div> <!-- Конец main-layout -->
-
-<?php include 'footer.php'; ?>
-Контакт 
-<?php
-// contacts.php
-require_once 'config.php';
-include 'header.php';
-
-$message = "";
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    // Здесь в реальном проекте код отправки письма на email
-    $message = "<p style='color:green; background: #d4edda; padding: 10px; border-radius: 5px;'>Спасибо! Ваше сообщение отправлено. Мы свяжемся с вами в ближайшее время.</p>";
+// header.php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
 ?>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>VISAGE — Интернет-магазин косметики</title>
+    <!-- Подключаем красивый шрифт от Google -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-pink: #e83e8c; /* Основной яркий розовый */
+            --light-pink: #fdf2f6;   /* Нежный фон */
+            --dark-pink: #c92a71;    /* Темный розовый для наведения */
+            --text-color: #4a4a4a;   /* Цвет текста */
+            --white: #ffffff;
+        }
 
-<h1>Контакты</h1>
-<div style="display: flex; gap: 20px; margin-top: 20px;">
-    <div style="flex: 1;">
-        <h3>Наш адрес и телефоны:</h3>
-        <p><strong>📍 Адрес:</strong> г. Москва, ул. Красоты, д. 1 (ТЦ "Модный", 1 этаж)</p>
-        <p><strong>📞 Телефон:</strong> +7 (999) 123-45-67</p>
-        <p><strong>✉️ Email:</strong> info@visage-shop.ru</p>
-        <p><strong>🕒 Режим работы:</strong> Ежедневно с 10:00 до 21:00</p>
+        body { 
+            font-family: 'Montserrat', sans-serif; 
+            margin: 0; 
+            padding: 0; 
+            background-color: var(--light-pink); 
+            color: var(--text-color); 
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* --- ВЕРХНЯЯ ТЕМНАЯ ПАНЕЛЬ --- */
+        .top-bar {
+            background-color: #2c2c2c;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 5%;
+            font-size: 13px;
+            align-items: center;
+        }
+        .top-bar a { 
+            color: #ccc; 
+            text-decoration: none; 
+            margin-left: 15px; 
+            transition: color 0.3s;
+        }
+        .top-bar a:hover { color: var(--white); }
+
+        /* --- НИЖНЯЯ БЕЛАЯ ПАНЕЛЬ (МЕНЮ) --- */
+        .menu { 
+            background: var(--white); 
+            padding: 15px 5%; 
+            box-shadow: 0 4px 15px rgba(232, 62, 140, 0.1);
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .menu .logo {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary-pink);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-decoration: none;
+        }
+
+        .menu-links a { 
+            color: var(--text-color); 
+            text-decoration: none; 
+            margin: 0 15px; 
+            font-weight: 600; 
+            font-size: 15px;
+            transition: color 0.3s ease;
+        }
+
+        .menu-links a:hover { 
+            color: var(--primary-pink); 
+        }
+
+        /* --- КОНТЕЙНЕР ДЛЯ КОНТЕНТА --- */
+        .container { 
+            width: 85%; 
+            max-width: 1200px;
+            margin: 40px auto; 
+            flex: 1;
+        }
+
+        /* --- СЕТКА ДЛЯ ГЛАВНОЙ СТРАНИЦЫ (ДВЕ КОЛОНКИ) --- */
+        .main-layout {
+            display: flex;
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        .sidebar {
+            width: 250px;
+            flex-shrink: 0;
+        }
+
+        .content-area {
+            flex-grow: 1;
+        }
+
+        /* --- СТИЛИ ДЛЯ САЙДБАРА (ЛЕВОЕ МЕНЮ) --- */
+        .category-menu { 
+            background: white; 
+            border-radius: 10px; 
+            padding: 15px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); 
+        }
+        .category-menu h3 { 
+            margin-top: 0; 
+            color: #7a9ebf; 
+            font-size: 16px; 
+            text-align: center; 
+            margin-bottom: 15px;
+        }
+        .category-btn {
+            display: block;
+            background-color: #fdf2f6;
+            color: var(--primary-pink);
+            text-align: center;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s;
+            border: 1px solid #fce4ec;
+        }
+        .category-btn:hover { 
+            background-color: var(--primary-pink); 
+            color: white;
+        }
+
+        .subscribe-box {
+            background: #f4f9fc;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .subscribe-box input { 
+            width: 90%; 
+            padding: 8px; 
+            margin: 10px 0; 
+            border: 1px solid #ccc; 
+            border-radius: 5px; 
+            font-family: 'Montserrat', sans-serif;
+        }
+
+        /* --- БАННЕР АКЦИИ --- */
+        .promo-banner {
+            background-color: #f2f8fc;
+            border: 2px dashed #b0d4f1;
+            color: #7a9ebf;
+            text-align: center;
+            padding: 60px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        /* --- СЕТКА ТОВАРОВ --- */
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .product-card { 
+            background: var(--white); 
+            border: none; 
+            padding: 15px; 
+            text-align: center; 
+            border-radius: 10px; 
+            box-shadow: 0 5px 20px rgba(0,0,0,0.04); 
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(232, 62, 140, 0.15);
+        }
+
+        .product-card h3 { 
+            color: var(--primary-pink); 
+            font-size: 16px; 
+            margin-top: 10px; 
+            margin-bottom: 10px;
+            min-height: 40px;
+        }
+
+        .product-image-placeholder {
+            background: #f4f9fc;
+            height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #aaa;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+
+        /* --- КНОПКИ --- */
+        .btn { 
+            padding: 10px 20px; 
+            background: var(--primary-pink); 
+            color: var(--white); 
+            border: none; 
+            border-radius: 20px;
+            cursor: pointer; 
+            text-decoration: none; 
+            display: inline-block; 
+            font-weight: 600;
+            font-size: 14px;
+            transition: background 0.3s ease;
+            box-shadow: 0 4px 10px rgba(232, 62, 140, 0.2);
+            font-family: 'Montserrat', sans-serif;
+        }
+
+        .btn:hover { 
+            background: var(--dark-pink); 
+        }
+
+        /* --- ПОЛЯ ВВОДА --- */
+        input[type="text"], input[type="email"], input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            margin-top: 5px;
+            border: 1px solid #ffd1e0;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-family: 'Montserrat', sans-serif;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus {
+            outline: none;
+            border-color: var(--primary-pink);
+        }
+
+        /* --- ЗАГОЛОВКИ --- */
+        h1, h2 {
+            color: var(--primary-pink);
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+    <!-- ВЕРХНЯЯ ТЕМНАЯ ПАНЕЛЬ -->
+    <div class="top-bar">
+        <div>
+            <strong>Интернет-магазин VISAGE</strong>
+        </div>
+        <div>
+            <a href="catalog.php">Товары</a>
+            <a href="delivery.php">Доставка</a>
+            <a href="cart.php">Корзина 🛒</a>
+            <a href="about.php">О сервисе</a>
+        </div>
+        <div>
+            <?php if(isset($_SESSION['user_id'])): ?>
+                <a href="profile.php">Профиль (<?= htmlspecialchars($_SESSION['user_name']) ?>)</a>
+                <a href="logout.php">Выход</a>
+            <?php else: ?>
+                <a href="login.php">Войти</a> / <a href="register.php">Регистрация</a>
+            <?php endif; ?>
+        </div>
     </div>
 
-    <div style="flex: 1; background: white; padding: 20px; border-radius: 10px;">
-        <h3>Форма обратной связи</h3>
-        <?php echo $message; ?>
-        <form method="POST" action="contacts.php">
-            <p>Ваше имя:<br><input type="text" name="name" required></p>
-            <p>Email:<br><input type="email" name="email" required></p>
-            <p>Сообщение:<br><textarea name="message" rows="4" required style="width: 100%; border: 1px solid #ffd1e0; border-radius: 8px; padding: 10px;"></textarea></p>
-            <button type="submit" class="btn">Отправить</button>
-        </form>
-    </div>
-</div>
+    <!-- НИЖНЯЯ БЕЛАЯ ПАНЕЛЬ С ЛОГОТИПОМ И МЕНЮ -->
+    <header class="menu">
+        <div>
+            <a href="index.php" class="logo">VISAGE</a>
+        </div>
+        <div class="menu-links">
+            <a href="index.php">Главная</a>
+            <a href="catalog.php">Каталог</a>
+            <a href="sales.php">Акции</a>
+            <a href="contacts.php">Контакты</a>
+        </div>
+    </header>
 
-<?php include 'footer.php'; ?>
-Склез
-<?php
-// sales.php
-require_once 'config.php';
-include 'header.php';
-?>
-
-<h1>Акции и скидки</h1>
-<p>Следите за нашими специальными предложениями и экономьте на покупках!</p>
-
-<div style="background: #ffebf0; border: 2px dashed #e83e8c; border-radius: 15px; padding: 25px; margin-top: 20px; text-align: center;">
-    <h2 style="color: #e83e8c; margin-top: 0;">🎉 Скидка 15% на первый заказ!</h2>
-    <p>Зарегистрируйтесь на нашем сайте и получите промокод на скидку 15% на любую покупку.</p>
-    <a href="register.php" class="btn">Зарегистрироваться</a>
-</div>
-
-<div style="background: white; padding: 20px; border-radius: 10px; margin-top: 20px;">
-    <h3>Постоянным клиентам:</h3>
-    <p>При покупке от 5000 рублей мы дарим миниатюру популярного бренда косметики в подарок!</p>
-</div>
-
-<?php include 'footer.php'; ?>
-Деливери
-<?php
-// delivery.php
-require_once 'config.php';
-include 'header.php';
-?>
-
-<h1>Доставка и оплата</h1>
-<p>Мы стараемся сделать получение вашего заказа максимально быстрым и удобным.</p>
-
-<div style="display: flex; gap: 20px; margin-top: 20px;">
-    <div style="flex: 1; background: white; padding: 20px; border-radius: 10px;">
-        <h3>🚚 Способы доставки</h3>
-        <ul>
-            <li><strong>Курьером по городу:</strong> 300 руб. (бесплатно при заказе от 3000 руб.). Доставка в день заказа или на следующий день.</li>
-            <li><strong>Почтой России:</strong> от 250 руб. Срок доставки 3-7 дней в зависимости от региона.</li>
-            <li><strong>Самовывоз:</strong> Бесплатно из нашего магазина по адресу: г. Москва, ул. Красоты, д. 1.</li>
-        </ul>
-    </div>
-
-    <div style="flex: 1; background: white; padding: 20px; border-radius: 10px;">
-        <h3>💳 Способы оплаты</h3>
-        <ul>
-            <li>Наличными при получении;</li>
-            <li>Банковской картой курьеру или в магазине;</li>
-            <li>Онлайн-оплата картой на сайте (Visa, MasterCard, МИР).</li>
-        </ul>
-    </div>
-</div>
-
-<?php include 'footer.php'; ?>
-Абоут
-<?php
-// about.php
-require_once 'config.php';
-include 'header.php';
-?>
-
-<h1>О магазине VISAGE</h1>
-<p>Добро пожаловать в наш интернет-магазин профессиональной косметики!</p>
-<p>Мы работаем с 2020 года и предлагаем только оригинальную продукцию ведущих мировых брендов. Наши консультанты помогут подобрать идеальные средства для вашего типа кожи и цвета лица.</p>
-<p>Наша миссия — сделать качественную косметику доступной для каждого, чтобы вы чувствовали себя уверенно и красиво каждый день.</p>
-
-<div style="margin-top: 30px; padding: 20px; background: white; border-radius: 10px;">
-    <h3>Наши преимущества:</h3>
-    <ul>
-        <li>100% оригинальная продукция;</li>
-        <li>Быстрая доставка по всей стране;</li>
-        <li>Профессиональные консультации визажистов;</li>
-        <li>Регулярные акции и скидки.</li>
-    </ul>
-</div>
-
-<?php include 'footer.php'; ?>
+    <!-- НАЧАЛО ОСНОВНОГО КОНТЕНТА -->
+    <main class="container">
