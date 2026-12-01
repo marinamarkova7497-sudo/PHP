@@ -52,26 +52,25 @@ if (isset($_GET['remove'])) {
         $database = new Database();
         $db = $database->getConnection();
         $total_price = 0;
-        
+        
         foreach ($_SESSION['cart'] as $id => $qty) {
             $stmt = $db->prepare("SELECT * FROM products WHERE id = :id");
             $stmt->execute([':id' => $id]);
             $prod = $stmt->fetch(PDO::FETCH_ASSOC);
-            
+            
             if($prod) {
                 $sum = $prod['price'] * $qty;
                 $total_price += $sum;
-                
+                
                 echo "<tr>";
                 echo "<td style='padding: 10px; border: 1px solid #ddd;'>" . htmlspecialchars($prod['name']) . "</td>";
-                
-                // Кнопки плюс/минус
-                echo "<td style='padding: 10px; border: 1px solid #ddd; text-align: center;'>
-                        <a href='cart.php?action=minus&id={$id}' style='padding: 2px 8px; background: #eee; text-decoration: none; border-radius: 3px;'>-</a>
-                        <span style='margin: 0 10px; font-weight: bold;'>" . $qty . "</span>
-                        <a href='cart.php?action=plus&id={$id}' style='padding: 2px 8px; background: #eee; text-decoration: none; border-radius: 3px;'>+</a>
-                      </td>";
-                
+                
+                echo "<td style='padding: 10px; border: 1px solid #ddd; text-align: center;'>";
+                echo "<a href='cart.php?action=minus&id={$id}' style='padding: 2px 8px; background: #eee; text-decoration: none; border-radius: 3px;'>-</a>";
+                echo "<span style='margin: 0 10px; font-weight: bold;'>" . $qty . "</span>";
+                echo "<a href='cart.php?action=plus&id={$id}' style='padding: 2px 8px; background: #eee; text-decoration: none; border-radius: 3px;'>+</a>";
+                echo "</td>";
+                
                 echo "<td style='padding: 10px; border: 1px solid #ddd;'>" . $sum . " руб.</td>";
                 echo "<td style='padding: 10px; border: 1px solid #ddd;'><a href='cart.php?remove=" . $id . "' style='color:red;'>Удалить</a></td>";
                 echo "</tr>";
@@ -80,7 +79,7 @@ if (isset($_GET['remove'])) {
         ?>
     </table>
     <h3 style="text-align: right; margin-top: 20px;">Итого: <?= $total_price ?> руб.</h3>
-    
+    
     <?php if(isset($_SESSION['user_id'])): ?>
         <div style="text-align: right; margin-top: 20px;">
             <a href="checkout.php" class="btn" style="background: #d9534f; font-size: 16px; padding: 15px 30px;">Перейти к оформлению</a>
