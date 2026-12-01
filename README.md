@@ -1,49 +1,37 @@
-<form action="cart.php" method="POST" style="margin-top: 20px;">
-    <input type="hidden" name="action" value="add">
-    <input type="hidden" name="product_id" value="<?= $product['id'] ?>">
-    <button type="submit" class="btn" style="font-size: 16px; padding: 15px 30px;">Добавить в корзину</button>
-</form>
-<?php
-// cart.php
+<?php if(isset($_SESSION['user_id'])): ?>
+        <div style="text-align: right; margin-top: 20px;">
+            <!-- Теперь это ссылка на новую страницу -->
+            <a href="checkout.php" class="btn" style="background: #d9534f; font-size: 16px; padding: 15px 30px;">Перейти к оформлению</a>
+        </div>
+    <?php else: ?>
+        <p style="text-align: right; color: #d9534f;">Для оформления заказа <a href="login.php">авторизуйтесь</a>.</p>
+    <?php endif; ?>
+    <?php
+// checkout.php
 require_once 'config.php';
 include 'header.php';
 
+// Если пользователь не вошел или корзина пуста, выкидываем его
+if (!isset($_SESSION['user_id'])) {
+    header("Location: login.php");
+    exit;
+}
+if (empty($_SESSION['cart'])) {
+    header("Location: cart.php");
+    exit;
+}
+
 $message = "";
 
-// 1. ОБРАБОТКА ДОБАВЛЕНИЯ В КОРЗИНУ (из product.php)
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['action']) && $_POST['action'] == 'add') {
-    $product_id = intval($_POST['product_id']);
-    if ($product_id > 0) {
-        $_SESSION['cart'][$product_id] = ($_SESSION['cart'][$product_id] ?? 0) + 1;
-        $message = "<p style='color:green; font-weight:bold;'>Товар успешно добавлен в корзину!</p>";
-    }
-}
-
-// 2. ОБРАБОТКА КНОПОК ПЛЮС/МИНУС
-if (isset($_GET['action']) && isset($_GET['id'])) {
-    $id = intval($_GET['id']);
-    if ($_GET['action'] == 'plus') {
-        $_SESSION['cart'][$id]++;
-    } elseif ($_GET['action'] == 'minus' && $_SESSION['cart'][$id] > 1) {
-        $_SESSION['cart'][$id]--;
-    }
-    header("Location: cart.php");
-    exit;
-}
-
-// 3. УДАЛЕНИЕ ТОВАРА
-if (isset($_GET['remove'])) {
-    $remove_id = intval($_GET['remove']);
-    unset($_SESSION['cart'][$remove_id]);
-    header("Location: cart.php");
-    exit;
-}
-
-// 4. ОФОРМЛЕНИЕ ЗАКАЗА
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['checkout'])) {
-    if (!isset($_SESSION['user_id'])) {
-        $message = "<p style='color:red;'>Для оформления заказа нужно <a href='login.php'>войти</a>.</p>";
-    } elseif (!empty($_SESSION['cart'])) {
+// Когда пользователь заполнил форму и нажал "Подтвердить заказ"
+if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['place_order'])) {
+    $address = trim($_POST['address']);
+    $phone = trim($_POST['phone']);
+    $delivery_date = $_POST['delivery_date']; // Дата доставки
+    
+    if (empty($address) || empty($phone) || empty($delivery_date)) {
+        $message = "<p style='color:red;'>Заполните все поля!</p>";
+    } else {
         $database = new Database();
         $db = $database->getConnection();
         
@@ -59,10 +47,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['checkout'])) {
                 $total_amount += ($price * $qty);
             }
 
-            // Создаем заказ
-            $query = "INSERT INTO orders (user_id, total_amount, status) VALUES (:user_id, :total, 'В обработке')";
+            // Создаем заказ с адресом и телефоном
+            $query = "INSERT INTO orders (user_id, total_amount, status, address, phone) VALUES (:user_id, :total, 'В обработке', :address, :phone)";
             $stmt = $db->prepare($query);
-            $stmt->execute([':user_id' => $_SESSION['user_id'], ':total' => $total_amount]);
+            $stmt->execute([
+                ':user_id' => $_SESSION['user_id'], 
+                ':total' => $total_amount,
+                ':address' => $address,
+                ':phone' => $phone
+            ]);
             
             $order_id = $db->lastInsertId();
             
@@ -83,67 +76,45 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['checkout'])) {
             }
             
             $db->commit();
-            unset($_SESSION['cart']);
-            $message = "<p style='color:green; font-weight:bold;'>Заказ №{$order_id} успешно оформлен!</p>";
+            unset($_SESSION['cart']); // Очищаем корзину
+            
+            // Показываем сообщение об успехе и ссылку на главную
+            echo "<div style='text-align:center; margin-top:50px;'>";
+            echo "<h1 style='color:#5cb85c;'>Заказ №{$order_id} успешно оформлен!</h1>";
+            echo "<p>Доставка по адресу: {$address} ожидается: {$delivery_date}</p>";
+            echo "<a href='index.php' class='btn'>Вернуться на главную</a>";
+            echo "</div>";
+            
+            include 'footer.php';
+            exit; // Останавливаем выполнение скрипта, чтобы форма больше не показывалась
             
         } catch (Exception $e) {
             $db->rollBack();
-            $message = "<p style='color:red;'>Ошибка при оформлении: " . $e->getMessage() . "</p>";
+            $message = "<p style='color:red;'>Ошибка: " . $e->getMessage() . "</p>";
         }
     }
 }
 ?>
 
-<h1>Корзина</h1>
-<?php echo $message; ?>
-
-<?php if (empty($_SESSION['cart'])): ?>
-    <p>Корзина пуста. <a href="catalog.php">Перейти в каталог</a></p>
-<?php else: ?>
-    <table style="width: 100%; border-collapse: collapse; background: white; margin-top: 20px;">
-        <tr style="background: #f4f4f4;">
-            <th style="padding: 10px; border: 1px solid #ddd;">Товар</th>
-            <th style="padding: 10px; border: 1px solid #ddd;">Количество</th>
-            <th style="padding: 10px; border: 1px solid #ddd;">Сумма</th>
-            <th style="padding: 10px; border: 1px solid #ddd;">Действие</th>
-        </tr>
-        <?php
-        $database = new Database();
-        $db = $database->getConnection();
-        $total_price = 0;
-        
-        foreach ($_SESSION['cart'] as $id => $qty) {
-            $stmt = $db->prepare("SELECT * FROM products WHERE id = :id");
-            $stmt->execute([':id' => $id]);
-            $prod = $stmt->fetch(PDO::FETCH_ASSOC);
-            
-            if($prod) {
-                $sum = $prod['price'] * $qty;
-                $total_price += $sum;
-                
-                echo "<tr>";
-                echo "<td style='padding: 10px; border: 1px solid #ddd;'>" . htmlspecialchars($prod['name']) . "</td>";
-                echo "<td style='padding: 10px; border: 1px solid #ddd; text-align: center;'>
-                        <a href='cart.php?action=minus&id={$id}' style='padding: 2px 8px; background: #eee; text-decoration: none; border-radius: 3px;'>-</a>
-                        <span style='margin: 0 10px; font-weight: bold;'>" . $qty . "</span>
-                        <a href='cart.php?action=plus&id={$id}' style='padding: 2px 8px; background: #eee; text-decoration: none; border-radius: 3px;'>+</a>
-                      </td>";
-                echo "<td style='padding: 10px; border: 1px solid #ddd;'>" . $sum . " руб.</td>";
-                echo "<td style='padding: 10px; border: 1px solid #ddd;'><a href='cart.php?remove=" . $id . "' style='color:red;'>Удалить</a></td>";
-                echo "</tr>";
-            }
-        }
-        ?>
-    </table>
-    <h3 style="text-align: right; margin-top: 20px;">Итого: <?= $total_price ?> руб.</h3>
+<div style="max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+    <h1 style="text-align: center; margin-top: 0;">Оформление заказа</h1>
+    <p style="text-align: center; color: #666;">Пожалуйста, укажите данные для доставки</p>
     
-    <?php if(isset($_SESSION['user_id'])): ?>
-        <form method="POST" style="text-align: right;">
-            <button type="submit" name="checkout" class="btn" style="background: #d9534f; font-size: 16px;">Оформить заказ</button>
-        </form>
-    <?php else: ?>
-        <p style="text-align: right; color: #d9534f;">Для оформления заказа <a href="login.php">авторизуйтесь</a>.</p>
-    <?php endif; ?>
-<?php endif; ?>
+    <?php echo $message; ?>
+
+    <form method="POST" action="checkout.php" style="margin-top: 20px;">
+        <p>Адрес доставки (город, улица, дом, квартира):<br>
+            <input type="text" name="address" required placeholder="Например: г. Москва, ул. Пушкина, д. 1" style="width: 100%;">
+        </p>
+        <p>Контактный телефон:<br>
+            <input type="text" name="phone" required placeholder="+7 (999) 123-45-67" style="width: 100%;">
+        </p>
+        <p>Желаемая дата доставки:<br>
+            <input type="date" name="delivery_date" required style="width: 100%;">
+        </p>
+        
+        <button type="submit" name="place_order" class="btn" style="width: 100%; margin-top: 10px; font-size: 16px;">Подтвердить заказ</button>
+    </form>
+</div>
 
 <?php include 'footer.php'; ?>
