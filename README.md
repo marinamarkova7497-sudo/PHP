@@ -1,93 +1,61 @@
 <?php
-// cart.php
-require_once 'config.php';
+error_reporting(0);
+ini_set('display_errors', 0);
+header("Content-Type: application/json; charset=utf-8");
 
-// Вся логика должна быть ДО вывода HTML
-$message = "";
+// Настройки подключения к ВАШЕЙ базе данных
+$host = "localhost";
+$user = "root";
+$password = "";
+$database = "VISAGE_shop"; // Название вашей БД
 
-// 1. ОБРАБОТКА ДОБАВЛЕНИЯ В КОРЗИНУ
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['action']) && $_POST['action'] == 'add') {
-    $product_id = intval($_POST['product_id']);
-    if ($product_id > 0) {
-        $_SESSION['cart'][$product_id] = ($_SESSION['cart'][$product_id] ?? 0) + 1;
-        $message = "<p style='color:green; font-weight:bold;'>Товар успешно добавлен в корзину!</p>";
-    }
-}
-
-// 2. ОБРАБОТКА КНОПОК ПЛЮС/МИНУС
-if (isset($_GET['action']) && isset($_GET['id'])) {
-    $id = intval($_GET['id']);
-    if ($_GET['action'] == 'plus') {
-        $_SESSION['cart'][$id]++;
-    } elseif ($_GET['action'] == 'minus' && $_SESSION['cart'][$id] > 1) {
-        $_SESSION['cart'][$id]--;
-    }
-    header("Location: cart.php"); // Теперь это работает, так как HTML еще не выведен
+// Ошибка в формате JSON
+try {
+    $conn = @mysqli_connect($host, $user, $password, $database);
+} catch (mysqli_sql_exception $e) {
+    http_response_code(500);
+    echo json_encode(["error" => "Ошибка подключения к базе данных"], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-// 3. УДАЛЕНИЕ ТОВАРА
-if (isset($_GET['remove'])) {
-    $remove_id = intval($_GET['remove']);
-    unset($_SESSION['cart'][$remove_id]);
-    header("Location: cart.php");
+// Проверка HTTP-метода
+// REST API поддерживает только GET-запросы. // При использовании любого другого метода возвращается код 400.
+if ($_SERVER["REQUEST_METHOD"] != "GET") {
+    http_response_code(400);
+    echo json_encode(["error" => "Некорректный запрос"], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-// 4. ТЕПЕРЬ ПОДКЛЮЧАЕМ ШАПКУ
-include 'header.php';
+// SQL-запрос
+// Получение списка товаров с объединением таблиц products и categories.
+// Поле category_name формируется объединением названия категории.
+$sql = "
+SELECT 
+    products.id,
+    products.name,
+    products.price,
+    products.description,
+    categories.name AS category_name
+FROM products
+LEFT JOIN categories 
+    ON products.category_id = categories.id
+ORDER BY products.id
+";
+
+// Выполнение SQL-запроса
+$result = mysqli_query($conn, $sql);
+
+// Преобразование результата запроса в массив PHP
+// MYSQLI_ASSOC означает, что ключами массива будут имена столбцов таблицы.
+$data = mysqli_fetch_all($result, MYSQLI_ASSOC);
+
+// Формирование успешного ответа REST API
+// Возвращается HTTP-код 200 и массив данных // в формате JSON.
+http_response_code(200);
+// JSON_UNESCAPED_UNICODE - выводит русские символы без Unicode-кодов.
+// JSON_PRETTY_PRINT - форматирует JSON с отступами для удобства чтения.
+echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+// Закрытие соединения с базой данных
+mysqli_close($conn);
 ?>
-
-<h1>Корзина</h1>
-<?php echo $message; ?>
-
-<?php if (empty($_SESSION['cart'])): ?>
-    <p>Корзина пуста. <a href="catalog.php">Перейти в каталог</a></p>
-<?php else: ?>
-    <table style="width: 100%; border-collapse: collapse; background: white; margin-top: 20px;">
-        <tr style="background: #f4f4f4;">
-            <th style="padding: 10px; border: 1px solid #ddd;">Товар</th>
-            <th style="padding: 10px; border: 1px solid #ddd;">Количество</th>
-            <th style="padding: 10px; border: 1px solid #ddd;">Сумма</th>
-            <th style="padding: 10px; border: 1px solid #ddd;">Действие</th>
-        </tr>
-        <?php
-        $database = new Database();
-        $db = $database->getConnection();
-        $total_price = 0;
-        
-        foreach ($_SESSION['cart'] as $id => $qty) {
-            $stmt = $db->prepare("SELECT * FROM products WHERE id = :id");
-            $stmt->execute([':id' => $id]);
-            $prod = $stmt->fetch(PDO::FETCH_ASSOC);
-            
-            if($prod) {
-                $sum = $prod['price'] * $qty;
-                $total_price += $sum;
-                
-                echo "<tr>";
-                echo "<td style='padding: 10px; border: 1px solid #ddd;'>" . htmlspecialchars($prod['name']) . "</td>";
-                echo "<td style='padding: 10px; border: 1px solid #ddd; text-align: center;'>
-                        <a href='cart.php?action=minus&id={$id}' style='padding: 2px 8px; background: #eee; text-decoration: none; border-radius: 3px;'>-</a>
-                        <span style='margin: 0 10px; font-weight: bold;'>" . $qty . "</span>
-                        <a href='cart.php?action=plus&id={$id}' style='padding: 2px 8px; background: #eee; text-decoration: none; border-radius: 3px;'>+</a>
-                      </td>";
-                echo "<td style='padding: 10px; border: 1px solid #ddd;'>" . $sum . " руб.</td>";
-                echo "<td style='padding: 10px; border: 1px solid #ddd;'><a href='cart.php?remove=" . $id . "' style='color:red;'>Удалить</a></td>";
-                echo "</tr>";
-            }
-        }
-        ?>
-    </table>
-    <h3 style="text-align: right; margin-top: 20px;">Итого: <?= $total_price ?> руб.</h3>
-    
-    <?php if(isset($_SESSION['user_id'])): ?>
-        <div style="text-align: right; margin-top: 20px;">
-            <a href="checkout.php" class="btn" style="background: #d9534f; font-size: 16px; padding: 15px 30px;">Перейти к оформлению</a>
-        </div>
-    <?php else: ?>
-        <p style="text-align: right; color: #d9534f;">Для оформления заказа <a href="login.php">авторизуйтесь</a>.</p>
-    <?php endif; ?>
-<?php endif; ?>
-
-<?php include 'footer.php'; ?>
